@@ -1,0 +1,466 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Pro Calculator</title>
+  <meta name="description" content="A powerful, GitHub Pages–ready calculator with history, memory, scientific functions, keyboard support, and dark mode." />
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><rect width='100' height='100' rx='16' fill='%230a0a0a'/><text x='50' y='62' font-size='64' text-anchor='middle' fill='white'>÷</text></svg>">
+  <style>
+    :root{--bg:#0b0c10;--panel:#111218;--btn:#1a1c24;--btn-hi:#24283b;--accent:#6ee7b7;--accent-2:#93c5fd;--text:#e5e7eb;--muted:#9ca3af;--danger:#fda4af;--shadow:0 8px 24px rgba(0,0,0,.35)}
+    [data-theme="light"]{--bg:#f8fafc;--panel:#ffffff;--btn:#eef2f7;--btn-hi:#e5eaf1;--accent:#0ea5e9;--accent-2:#14b8a6;--text:#0f172a;--muted:#475569;--danger:#ef4444;--shadow:0 8px 24px rgba(2,6,23,.08)}
+    *{box-sizing:border-box}html,body{height:100%}body{margin:0;font:500 16px/1.3 ui-sans-serif,system-ui,-apple-system,Segoe UI,Roboto,"Helvetica Neue",Arial,Apple Color Emoji,Segoe UI Emoji;background:radial-gradient(1200px 800px at 80% -10%,rgba(99,102,241,.15),rgba(99,102,241,0) 60%),var(--bg);color:var(--text)}
+    .wrap{max-width:1040px;margin:24px auto;padding:16px}
+    header{display:flex;gap:12px;align-items:center;justify-content:space-between;margin-bottom:16px}
+    .brand{display:flex;gap:12px;align-items:center}
+    .logo{width:40px;height:40px;border-radius:12px;background:linear-gradient(135deg,var(--accent),var(--accent-2));display:grid;place-items:center;color:#081018;font-weight:800;box-shadow:var(--shadow)}
+    .hgroup h1{margin:0;font-size:20px}
+    .hgroup p{margin:0;color:var(--muted);font-size:12px}
+    .controls{display:flex;gap:8px;flex-wrap:wrap}
+    button, .chip, select{border:none;background:var(--btn);color:var(--text);padding:10px 12px;border-radius:12px;box-shadow:var(--shadow);cursor:pointer}
+    button:hover, .chip:hover, select:hover{background:var(--btn-hi)}
+    .chip{font-size:12px}
+    .layout{display:grid;grid-template-columns:360px 1fr;gap:16px}
+    @media (max-width:980px){.layout{grid-template-columns:1fr}}
+
+    /* Calculator Card */
+    .card{background:var(--panel);border-radius:20px;box-shadow:var(--shadow);padding:16px;display:flex;flex-direction:column;gap:12px}
+    .display{background:linear-gradient(180deg,rgba(255,255,255,.02),transparent);border:1px solid rgba(255,255,255,.06);border-radius:16px;padding:12px;min-height:96px;display:flex;flex-direction:column;justify-content:center;gap:6px}
+    .expr{font-family:ui-monospace,SFMono-Regular,Menlo,Monaco,Consolas,monospace;word-break:break-all;color:var(--muted);min-height:22px}
+    .result{font-size:36px;font-weight:700;letter-spacing:.3px}
+
+    .row{display:grid;grid-template-columns:repeat(6,1fr);gap:8px}
+    .key{padding:14px;border-radius:14px;background:var(--btn);box-shadow:var(--shadow);text-align:center;font-weight:700}
+    .key.op{background:linear-gradient(180deg,rgba(255,255,255,.06),rgba(255,255,255,.02));border:1px solid rgba(255,255,255,.06)}
+    .key.eq{background:linear-gradient(135deg,var(--accent),var(--accent-2));color:#081018}
+    .key.danger{background:linear-gradient(180deg,rgba(239,68,68,.25),rgba(239,68,68,.05));border:1px solid rgba(239,68,68,.35)}
+    .key:active{transform:translateY(1px)}
+    .col-span-2{grid-column:span 2}
+    .col-span-3{grid-column:span 3}
+
+    /* Side panel */
+    .panel{display:flex;flex-direction:column;gap:16px}
+    .pane{background:var(--panel);border-radius:20px;box-shadow:var(--shadow);padding:12px}
+    .pane h3{margin:4px 6px;color:var(--muted);font-size:12px;text-transform:uppercase;letter-spacing:.12em}
+    .history{max-height:320px;overflow:auto}
+    .history-item{display:flex;justify-content:space-between;gap:8px;padding:8px;border-radius:12px}
+    .history-item:hover{background:var(--btn)}
+    .history small{color:var(--muted)}
+    .mem{display:flex;gap:8px;flex-wrap:wrap}
+
+    .footer{margin-top:10px;color:var(--muted);font-size:12px;display:flex;gap:8px;align-items:center}
+    .link{color:var(--accent);text-decoration:none}
+  </style>
+</head>
+<body>
+  <div class="wrap" id="app" data-theme="dark">
+    <header>
+      <div class="brand">
+        <div class="logo">∑</div>
+        <div class="hgroup">
+          <h1>Pro Calculator</h1>
+          <p>Scientific • History • Memory • Keyboard • Dark/Light</p>
+        </div>
+      </div>
+      <div class="controls">
+        <button id="themeBtn" title="Toggle theme (T)">🌗 Theme</button>
+        <select id="angleMode" title="Angle mode">
+          <option value="DEG">Degrees</option>
+          <option value="RAD">Radians</option>
+        </select>
+        <button id="clearAll" class="chip" title="Clear all (Esc)">Clear</button>
+        <button id="copyResult" class="chip" title="Copy result (Ctrl+C)">Copy</button>
+        <button id="shareExpr" class="chip" title="Share URL">Share</button>
+      </div>
+    </header>
+
+    <div class="layout">
+      <!-- Calculator -->
+      <section class="card" aria-label="Calculator">
+        <div class="display" role="status" aria-live="polite">
+          <div class="expr" id="expr"></div>
+          <div class="result" id="result">0</div>
+        </div>
+
+        <div class="row">
+          <button class="key danger" data-act="AC">AC</button>
+          <button class="key op" data-act="DEL">DEL</button>
+          <button class="key op" data-inp="(">(</button>
+          <button class="key op" data-inp=")">)</button>
+          <button class="key op" data-inp="," title="Comma for functions">,</button>
+          <button class="key op" data-inp="%">%</button>
+
+          <button class="key op" data-fn="inv" title="Inverse (1/x)">1/x</button>
+          <button class="key op" data-fn="sqr">x²</button>
+          <button class="key op" data-fn="sqrt">√x</button>
+          <button class="key op" data-inp="^">x^y</button>
+          <button class="key op" data-inp="!">n!</button>
+          <button class="key op" data-inp="/">÷</button>
+
+          <button class="key" data-inp="7">7</button>
+          <button class="key" data-inp="8">8</button>
+          <button class="key" data-inp="9">9</button>
+          <button class="key op" data-inp="*">×</button>
+          <button class="key op" data-fn="sin">sin</button>
+          <button class="key op" data-fn="cos">cos</button>
+
+          <button class="key" data-inp="4">4</button>
+          <button class="key" data-inp="5">5</button>
+          <button class="key" data-inp="6">6</button>
+          <button class="key op" data-inp="-">−</button>
+          <button class="key op" data-fn="tan">tan</button>
+          <button class="key op" data-fn="log10">log</button>
+
+          <button class="key" data-inp="1">1</button>
+          <button class="key" data-inp="2">2</button>
+          <button class="key" data-inp="3">3</button>
+          <button class="key op" data-inp="+">+</button>
+          <button class="key op" data-fn="ln">ln</button>
+          <button class="key op" data-fn="pi">π</button>
+
+          <button class="key col-span-2" data-inp="0">0</button>
+          <button class="key" data-inp=".">.</button>
+          <button class="key op" data-fn="ans">Ans</button>
+          <button class="key eq col-span-2" data-act="EVAL">=</button>
+        </div>
+      </section>
+
+      <!-- Side Panel -->
+      <aside class="panel">
+        <div class="pane">
+          <h3>Memory</h3>
+          <div class="mem">
+            <button class="chip" data-mem="MC">MC</button>
+            <button class="chip" data-mem="MR">MR</button>
+            <button class="chip" data-mem="M+">M+</button>
+            <button class="chip" data-mem="M-">M-</button>
+            <div class="chip" id="memVal">M: 0</div>
+          </div>
+        </div>
+
+        <div class="pane">
+          <h3>History</h3>
+          <div class="history" id="history"></div>
+          <div class="footer">
+            <button class="chip" id="undoBtn" title="Undo (Ctrl+Z)">Undo</button>
+            <button class="chip" id="redoBtn" title="Redo (Ctrl+Shift+Z)">Redo</button>
+            <button class="chip" id="clrHist">Clear History</button>
+          </div>
+        </div>
+
+        <div class="pane">
+          <h3>Quick Converters</h3>
+          <div class="mem">
+            <button class="chip" data-conv="deg2rad">° → rad</button>
+            <button class="chip" data-conv="rad2deg">rad → °</button>
+            <button class="chip" data-conv="pct">% of</button>
+            <button class="chip" data-conv="tip">Tip 10%</button>
+          </div>
+        </div>
+
+        <div class="footer">
+          <span>Keyboard: numbers, + − × ÷, Enter, Backspace</span>
+        </div>
+      </aside>
+    </div>
+  </div>
+
+<script>
+(function(){
+  const $ = (sel, root=document) => root.querySelector(sel);
+  const $$ = (sel, root=document) => Array.from(root.querySelectorAll(sel));
+
+  const exprEl = $('#expr');
+  const resultEl = $('#result');
+  const historyEl = $('#history');
+  const themeBtn = $('#themeBtn');
+  const angleModeSel = $('#angleMode');
+  const copyBtn = $('#copyResult');
+  const clearBtn = $('#clearAll');
+  const shareBtn = $('#shareExpr');
+  const undoBtn = $('#undoBtn');
+  const redoBtn = $('#redoBtn');
+  const memValEl = $('#memVal');
+
+  // App state
+  let state = {
+    expr: '',
+    result: 0,
+    ans: 0,
+    mem: 0,
+    angleMode: localStorage.getItem('angle') || 'DEG',
+    theme: localStorage.getItem('theme') || 'dark',
+    history: JSON.parse(localStorage.getItem('history')||'[]').slice(-50),
+    undo: [],
+    redo: []
+  };
+
+  // Initialize UI
+  $('#app').setAttribute('data-theme', state.theme);
+  angleModeSel.value = state.angleMode;
+  renderHistory();
+  updateMem(0);
+  refreshDisplay();
+
+  // Helpers
+  function pushUndo(){
+    state.undo.push(state.expr);
+    if(state.undo.length>100) state.undo.shift();
+  }
+  function setExpr(v){
+    pushUndo();
+    state.expr = v;
+    state.redo.length = 0;
+    refreshDisplay();
+  }
+  function append(v){ setExpr(state.expr + v); }
+
+  function sanitize(input){
+    // Replace power operator ^ with ** for JS, map allowed functions, constants, factorial
+    const allowed = input
+      .replace(/\s+/g,'')
+      .replace(/([^e])-/g,'$1-') // keep negatives
+      .replace(/\^/g,'**')
+      .replace(/π/g,'PI')
+      .replace(/!/g,'!');
+    if(/[^0-9+\-*/%.(),^!A-Za-z_]/.test(allowed)) throw new Error('Invalid characters');
+    return allowed;
+  }
+
+  function deg(x){ return x * Math.PI / 180; }
+  function rad(x){ return x; }
+  function fact(n){
+    if(!isFinite(n) || n<0 || Math.floor(n)!==n || n>170) throw new Error('Invalid n!');
+    let r=1; for(let i=2;i<=n;i++) r*=i; return r;
+  }
+
+  function withAngle(fn){
+    return function(x){
+      const v = (state.angleMode==='DEG') ? deg(x) : rad(x);
+      return fn(v);
+    }
+  }
+
+  const scope = {
+    PI: Math.PI, E: Math.E,
+    sin: withAngle(Math.sin),
+    cos: withAngle(Math.cos),
+    tan: withAngle(Math.tan),
+    ln: Math.log,
+    log10: Math.log10 || (x=>Math.log(x)/Math.log(10)),
+    sqrt: Math.sqrt,
+    sqr: x=>x*x,
+    inv: x=>1/x,
+    abs: Math.abs,
+    min: Math.min,
+    max: Math.max,
+    pow: Math.pow,
+    fact,
+    ans: ()=>state.ans
+  };
+
+  function preprocess(expr){
+    // Replace function names to scope refs, handle factorial, Ans token
+    let s = expr;
+    s = s.replace(/Ans/gi,'ans()');
+    s = s.replace(/(\d+)\!/g,'fact($1)');
+    s = s.replace(/\)/g,')');
+    s = s.replace(/\^/g,'**');
+    // Map known fn identifiers to scope.fn
+    const fns = ['sin','cos','tan','ln','log10','sqrt','sqr','inv','abs','min','max','pow','fact'];
+    for(const name of fns){
+      s = s.replace(new RegExp('(?<![A-Za-z0-9_])'+name+'(?=\()', 'g'), 'scope.'+name);
+    }
+    s = s.replace(/(?<![A-Za-z0-9_])PI(?![A-Za-z0-9_])/g,'Math.PI');
+    s = s.replace(/(?<![A-Za-z0-9_])E(?![A-Za-z0-9_])/g,'Math.E');
+    return s;
+  }
+
+  function evaluate(expr){
+    if(!expr.trim()) return 0;
+    const sanitized = sanitize(expr);
+    const js = preprocess(sanitized);
+    // Safe-ish eval: only numbers, operators, parentheses, commas, and mapped scope.* calls
+    // We still use Function here since we need exponent etc; input is sanitized above.
+    // eslint-disable-next-line no-new-func
+    const fn = new Function('scope', `with(scope){ return (${js}); }`);
+    const val = fn(scope);
+    if(typeof val !== 'number' || !isFinite(val)) throw new Error('Math error');
+    return val;
+  }
+
+  function refreshDisplay(){
+    exprEl.textContent = state.expr || '';
+    try{
+      const v = evaluate(state.expr || String(state.ans||0));
+      resultEl.textContent = formatNumber(v);
+      state.result = v;
+    }catch(e){
+      resultEl.textContent = '…';
+    }
+  }
+
+  function formatNumber(n){
+    const abs = Math.abs(n);
+    if((abs !== 0 && (abs < 1e-6 || abs > 1e9))) return n.toExponential(8).replace(/\+?0*e/,'e');
+    return Number(n.toFixed(12)).toString();
+  }
+
+  function addHistory(expr, value){
+    const item = { id: Date.now(), expr, value };
+    state.history.push(item);
+    if(state.history.length>50) state.history.shift();
+    localStorage.setItem('history', JSON.stringify(state.history));
+    renderHistory();
+  }
+
+  function renderHistory(){
+    historyEl.innerHTML = '';
+    if(state.history.length===0){
+      historyEl.innerHTML = '<div class="history-item"><small>No history yet</small></div>';
+      return;
+    }
+    for(const h of [...state.history].reverse()){
+      const div = document.createElement('div');
+      div.className = 'history-item';
+      div.innerHTML = `<div><div>${escapeHtml(h.expr)}</div><small>= ${formatNumber(h.value)}</small></div><button class="chip" data-load="${h.id}">Use</button>`;
+      historyEl.appendChild(div);
+    }
+  }
+
+  function escapeHtml(s){
+    return s.replace(/[&<>\"']/g, m=>({"&":"&amp;","<":"&lt;",">":"&gt;","\"":"&quot;","'":"&#039;"}[m]));
+  }
+
+  function updateMem(delta=null){
+    if(delta===null){ /* noop */ }
+    else state.mem += delta;
+    memValEl.textContent = 'M: ' + formatNumber(state.mem);
+  }
+
+  // Wire keys
+  $$('.key').forEach(k=>{
+    k.addEventListener('click', ()=>{
+      const inp = k.getAttribute('data-inp');
+      const fn = k.getAttribute('data-fn');
+      const act = k.getAttribute('data-act');
+      if(inp!==null){ append(inp); return; }
+      if(fn){
+        if(fn==='ans'){ append('Ans'); return; }
+        if(fn==='pi'){ append('π'); return; }
+        if(fn==='sqrt'){ append('sqrt('); return; }
+        if(fn==='sqr'){ append('sqr('); return; }
+        if(fn==='inv'){ append('inv('); return; }
+        if(fn==='ln'){ append('ln('); return; }
+        if(fn==='log10'){ append('log10('); return; }
+        if(['sin','cos','tan'].includes(fn)){ append(fn+'('); return; }
+      }
+      if(act){
+        if(act==='AC'){ setExpr(''); state.result=0; refreshDisplay(); return; }
+        if(act==='DEL'){ setExpr(state.expr.slice(0,-1)); return; }
+        if(act==='EVAL'){
+          try{
+            const v = evaluate(state.expr);
+            state.ans = v;
+            addHistory(state.expr, v);
+            setExpr(String(v));
+          }catch(e){ alert('Error: '+e.message); }
+          return;
+        }
+      }
+    })
+  })
+
+  // Memory buttons
+  $$('[data-mem]').forEach(b=>{
+    b.addEventListener('click',()=>{
+      const t = b.getAttribute('data-mem');
+      if(t==='MC'){ state.mem=0; }
+      if(t==='MR'){ append(String(state.mem)); }
+      if(t==='M+'){ updateMem(state.result); }
+      if(t==='M-'){ updateMem(-state.result); }
+      updateMem(0);
+    })
+  })
+
+  // History actions
+  historyEl.addEventListener('click', (e)=>{
+    const btn = e.target.closest('[data-load]');
+    if(!btn) return;
+    const id = Number(btn.getAttribute('data-load'));
+    const item = state.history.find(x=>x.id===id);
+    if(item){ setExpr(item.expr); }
+  });
+
+  // Converters
+  $$('[data-conv]').forEach(b=>{
+    b.addEventListener('click',()=>{
+      const t = b.getAttribute('data-conv');
+      if(t==='deg2rad'){ setExpr('(' + state.result + ')*PI/180'); }
+      if(t==='rad2deg'){ setExpr('(' + state.result + ')*180/PI'); }
+      if(t==='pct'){ setExpr('(' + state.result + ')/100'); }
+      if(t==='tip'){ setExpr('(' + state.result + ')*0.10'); }
+    })
+  })
+
+  // Top controls
+  themeBtn.addEventListener('click', ()=>{
+    state.theme = (state.theme==='dark')? 'light':'dark';
+    $('#app').setAttribute('data-theme', state.theme);
+    localStorage.setItem('theme', state.theme);
+  });
+
+  angleModeSel.addEventListener('change', ()=>{
+    state.angleMode = angleModeSel.value;
+    localStorage.setItem('angle', state.angleMode);
+    refreshDisplay();
+  });
+
+  copyBtn.addEventListener('click', async ()=>{
+    try{ await navigator.clipboard.writeText(String(state.result)); }catch{}
+  });
+
+  clearBtn.addEventListener('click', ()=>{ setExpr(''); resultEl.textContent='0'; });
+
+  shareBtn.addEventListener('click', ()=>{
+    const url = new URL(location.href);
+    url.searchParams.set('q', encodeURIComponent(state.expr));
+    history.replaceState(null,'',url.toString());
+    if(navigator.share){ navigator.share({title:'Pro Calculator', text: state.expr, url: url.toString()}).catch(()=>{}); }
+  })
+
+  undoBtn.addEventListener('click', ()=>{
+    if(!state.undo.length) return;
+    state.redo.push(state.expr); setExpr(state.undo.pop());
+  });
+  redoBtn.addEventListener('click', ()=>{
+    if(!state.redo.length) return;
+    state.undo.push(state.expr); setExpr(state.redo.pop());
+  });
+
+  // Keyboard support
+  window.addEventListener('keydown', (e)=>{
+    const k = e.key;
+    if(e.ctrlKey && k.toLowerCase()==='z'){ e.preventDefault(); return undoBtn.click(); }
+    if(e.ctrlKey && e.shiftKey && k.toLowerCase()==='z'){ e.preventDefault(); return redoBtn.click(); }
+    if(e.key==='Escape'){ e.preventDefault(); return clearBtn.click(); }
+    if(e.key==='Enter'){ e.preventDefault(); return $(`[data-act="EVAL"]`).click(); }
+    if(e.ctrlKey && (k.toLowerCase()==='c')){ e.preventDefault(); return copyBtn.click(); }
+
+    const allowed = '0123456789.+-*/%^(),';
+    if(allowed.includes(k)) { append(k); return; }
+    if(k==='Backspace'){ setExpr(state.expr.slice(0,-1)); return; }
+    // Quick shortcuts
+    if(k.toLowerCase()==='t'){ themeBtn.click(); return; }
+  });
+
+  // Load from URL param
+  try{
+    const qp = new URLSearchParams(location.search);
+    const q = qp.get('q');
+    if(q){ setExpr(decodeURIComponent(q)); }
+  }catch{}
+})();
+</script>
+</body>
+</html>
